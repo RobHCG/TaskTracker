@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
-import { getTasks } from './api'
+import { useEffect, useState, type FormEvent } from 'react'
+import { createTask, deleteTask, getTasks, updateTask } from './api'
 import type { Task } from './types'
 
 function TaskList() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [newTitle, setNewTitle] = useState('')
+  const [actionError, setActionError] = useState<string | null>(null)
 
   useEffect(() => {
     getTasks()
@@ -12,18 +14,77 @@ function TaskList() {
       .catch((err: Error) => setError(err.message))
   }, [])
 
+  async function handleAdd(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    try {
+      const created = await createTask({ title: newTitle, description: null })
+      setTasks([...tasks, created])
+      setNewTitle('')
+      setActionError(null)
+    } catch (err) {
+      setActionError(String(err))
+    }
+  }
+
+  async function handleToggle(task: Task) {
+    try {
+      const updated = await updateTask(task.id, {
+        title: task.title,
+        description: task.description,
+        isComplete: !task.isComplete,
+      })
+      setTasks(tasks.map((t) => (t.id === updated.id ? updated : t)))
+      setActionError(null)
+    } catch (err) {
+      setActionError(String(err))
+    }
+  }
+
+  async function handleDelete(id: number) {
+    try {
+      await deleteTask(id)
+      setTasks(tasks.filter((t) => t.id !== id))
+      setActionError(null)
+    } catch (err) {
+      setActionError(String(err))
+    }
+  }
+
   if (error) {
     return <p data-testid="task-list-error">Could not load tasks: {error}</p>
   }
 
   return (
-    <ul data-testid="task-list">
-      {tasks.map((task) => (
-        <li key={task.id} data-testid="task-item" data-task-id={task.id}>
-          <span data-testid="task-title">{task.title}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <form onSubmit={handleAdd} data-testid="task-add-form">
+        <input
+          data-testid="task-title-input"
+          value={newTitle}
+          onChange={(event) => setNewTitle(event.target.value)}
+          placeholder="New task"
+        />
+        <button type="submit" data-testid="task-add-button">Add</button>
+      </form>
+      {actionError && <p data-testid="task-action-error">{actionError}</p>}
+      <ul data-testid="task-list">
+        {tasks.map((task) => (
+          <li key={task.id} data-testid="task-item" data-task-id={task.id}>
+            <label>
+              <input
+                type="checkbox"
+                data-testid="task-complete-checkbox"
+                checked={task.isComplete}
+                onChange={() => handleToggle(task)}
+              />
+              <span data-testid="task-title">{task.title}</span>
+            </label>
+            <button data-testid="task-delete-button" onClick={() => handleDelete(task.id)}>
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
