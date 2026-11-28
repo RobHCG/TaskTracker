@@ -51,24 +51,30 @@ function TaskList() {
   }
 
   if (error) {
-    return <p data-testid="task-list-error">Could not load tasks: {error}</p>
+    return <p className="error" data-testid="task-list-error">Could not load tasks: {error}</p>
   }
 
   return (
-    <>
-      <form onSubmit={handleAdd} data-testid="task-add-form">
+    <section className="panel">
+      <h2>Tasks</h2>
+      <form className="add-form" onSubmit={handleAdd} data-testid="task-add-form">
         <input
           data-testid="task-title-input"
           value={newTitle}
           onChange={(event) => setNewTitle(event.target.value)}
           placeholder="New task"
         />
-        <button type="submit" data-testid="task-add-button">Add</button>
+        <button type="submit" className="primary" data-testid="task-add-button">Add</button>
       </form>
-      {actionError && <p data-testid="task-action-error">{actionError}</p>}
+      {actionError && <p className="error" data-testid="task-action-error">{actionError}</p>}
       <ul data-testid="task-list">
         {tasks.map((task) => (
-          <li key={task.id} data-testid="task-item" data-task-id={task.id}>
+          <li
+            key={task.id}
+            className={task.isComplete ? 'task done' : 'task'}
+            data-testid="task-item"
+            data-task-id={task.id}
+          >
             <label>
               <input
                 type="checkbox"
@@ -76,15 +82,15 @@ function TaskList() {
                 checked={task.isComplete}
                 onChange={() => handleToggle(task)}
               />
-              <span data-testid="task-title">{task.title}</span>
+              <span className="task-title" data-testid="task-title">{task.title}</span>
             </label>
-            <button data-testid="task-delete-button" onClick={() => handleDelete(task.id)}>
+            <button className="task-delete" data-testid="task-delete-button" onClick={() => handleDelete(task.id)}>
               Delete
             </button>
           </li>
         ))}
       </ul>
-    </>
+    </section>
   )
 }
 

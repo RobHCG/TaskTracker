@@ -22,13 +22,16 @@ function NotificationList() {
   }, [])
 
   return (
-    <section data-testid="notification-panel">
+    <section className="panel" data-testid="notification-panel">
       <h2>Notifications</h2>
-      {error && <p data-testid="notification-error">Could not load notifications: {error}</p>}
-      <ul data-testid="notification-list">
+      {error && <p className="error" data-testid="notification-error">Could not load notifications: {error}</p>}
+      <ul className="notification-list" data-testid="notification-list">
         {notifications.map((n) => (
-          <li key={n.eventId} data-testid="notification-item" data-task-id={n.taskId}>
-            <span data-testid="notification-title">{n.taskTitle}</span> completed at <time data-testid="notification-time" dateTime={n.completedAt}>{new Date(n.completedAt).toLocaleString()}</time>
+          <li key={n.eventId} className="notification" data-testid="notification-item" data-task-id={n.taskId}>
+            <span data-testid="notification-title">{n.taskTitle}</span> completed
+            <time data-testid="notification-time" dateTime={n.completedAt}>
+              {new Date(n.completedAt).toLocaleString()}
+            </time>
           </li>
         ))}
       </ul>
