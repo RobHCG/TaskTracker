@@ -16,6 +16,10 @@ function TaskList() {
 
   async function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (newTitle.trim() === '') {
+      setActionError('Type a task before adding it.')
+      return
+    }
     try {
       const created = await createTask({ title: newTitle, description: null })
       setTasks([...tasks, created])
@@ -68,6 +72,7 @@ function TaskList() {
           value={newTitle}
           onChange={(event) => setNewTitle(event.target.value)}
           placeholder="New task"
+          maxLength={200}
         />
         <button type="submit" className="primary" data-testid="task-add-button">Add</button>
       </form>
