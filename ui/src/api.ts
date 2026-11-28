@@ -1,4 +1,4 @@
-import type { CreateTaskRequest, Task, UpdateTaskRequest } from './types'
+import type { CreateTaskRequest, Task, TaskNotification, UpdateTaskRequest } from './types'
 
 export async function getTasks(): Promise<Task[]> {
   const response = await fetch('/api/tasks')
@@ -37,4 +37,12 @@ export async function deleteTask(id: number): Promise<void> {
   if (!response.ok && response.status !== 404) {
     throw new Error(`DELETE /api/tasks/${id} failed with ${response.status}`)
   }
+}
+
+export async function getNotifications(): Promise<TaskNotification[]> {
+  const response = await fetch('/api/notifications')
+  if (!response.ok) {
+    throw new Error(`GET /api/notifications failed with ${response.status}`)
+  }
+  return response.json()
 }
