@@ -1,48 +1,76 @@
 import type { CreateTaskRequest, Task, TaskNotification, UpdateTaskRequest } from './types'
 
+const SERVER_UNREACHABLE = "Couldn't reach the server. Check it's running and try again."
+
+async function send(url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init)
+  } catch {
+    throw new Error(SERVER_UNREACHABLE)
+  }
+}
+
+async function failure(response: Response): Promise<Error> {
+  if ([502, 503, 504].includes(response.status)) {
+    return new Error(SERVER_UNREACHABLE)
+  }
+  if (response.status === 400) {
+    const problem = await response.json().catch(() => null)
+    const errors: Record<string, string[]> = problem?.errors ?? {}
+    const messages = Object.values(errors).flat()
+    if (messages.length > 0) {
+      return new Error(messages.join(' '))
+    }
+  }
+  return new Error(`Something went wrong (error ${response.status}). Please try again.`)
+}
+
 export async function getTasks(): Promise<Task[]> {
-  const response = await fetch('/api/tasks')
+  const response = await send('/api/tasks')
   if (!response.ok) {
-    throw new Error(`GET /api/tasks failed with ${response.status}`)
+    throw await failure(response)
   }
   return response.json()
 }
 
 export async function createTask(request: CreateTaskRequest): Promise<Task> {
-  const response = await fetch('/api/tasks', {
+  const response = await send('/api/tasks', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   })
   if (!response.ok) {
-    throw new Error(`POST /api/tasks failed with ${response.status}`)
+    throw await failure(response)
   }
   return response.json()
 }
 
-export async function updateTask(id: number, request: UpdateTaskRequest): Promise<Task> {
-  const response = await fetch(`/api/tasks/${id}`, {
+export async function updateTask(id: number, request: UpdateTaskRequest): Promise<Task | null> {
+  const response = await send(`/api/tasks/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   })
+  if (response.status === 404) {
+    return null
+  }
   if (!response.ok) {
-    throw new Error(`PUT /api/tasks/${id} failed with ${response.status}`)
+    throw await failure(response)
   }
   return response.json()
 }
 
 export async function deleteTask(id: number): Promise<void> {
-  const response = await fetch(`/api/tasks/${id}`, { method: 'DELETE' })
+  const response = await send(`/api/tasks/${id}`, { method: 'DELETE' })
   if (!response.ok && response.status !== 404) {
-    throw new Error(`DELETE /api/tasks/${id} failed with ${response.status}`)
+    throw await failure(response)
   }
 }
 
 export async function getNotifications(): Promise<TaskNotification[]> {
-  const response = await fetch('/api/notifications')
+  const response = await send('/api/notifications')
   if (!response.ok) {
-    throw new Error(`GET /api/notifications failed with ${response.status}`)
+    throw await failure(response)
   }
   return response.json()
 }

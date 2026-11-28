@@ -22,7 +22,7 @@ function TaskList() {
       setNewTitle('')
       setActionError(null)
     } catch (err) {
-      setActionError(String(err))
+      setActionError((err as Error).message)
     }
   }
 
@@ -33,10 +33,15 @@ function TaskList() {
         description: task.description,
         isComplete: !task.isComplete,
       })
+      if (updated === null) {
+        setTasks(tasks.filter((t) => t.id !== task.id))
+        setActionError("That task had already been deleted, so it's been removed from your list.")
+        return
+      }
       setTasks(tasks.map((t) => (t.id === updated.id ? updated : t)))
       setActionError(null)
     } catch (err) {
-      setActionError(String(err))
+      setActionError((err as Error).message)
     }
   }
 
@@ -46,12 +51,12 @@ function TaskList() {
       setTasks(tasks.filter((t) => t.id !== id))
       setActionError(null)
     } catch (err) {
-      setActionError(String(err))
+      setActionError((err as Error).message)
     }
   }
 
   if (error) {
-    return <p className="error" data-testid="task-list-error">Could not load tasks: {error}</p>
+    return <p className="error" role="alert" data-testid="task-list-error">Could not load tasks. {error}</p>
   }
 
   return (
@@ -66,7 +71,19 @@ function TaskList() {
         />
         <button type="submit" className="primary" data-testid="task-add-button">Add</button>
       </form>
-      {actionError && <p className="error" data-testid="task-action-error">{actionError}</p>}
+      {actionError && (
+        <p className="error" role="alert" data-testid="task-action-error">
+          {actionError}
+          <button
+            className="dismiss"
+            aria-label="Dismiss"
+            data-testid="task-action-error-dismiss"
+            onClick={() => setActionError(null)}
+          >
+            ×
+          </button>
+        </p>
+      )}
       <ul data-testid="task-list">
         {tasks.map((task) => (
           <li

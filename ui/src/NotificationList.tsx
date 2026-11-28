@@ -24,7 +24,7 @@ function NotificationList() {
   return (
     <section className="panel" data-testid="notification-panel">
       <h2>Notifications</h2>
-      {error && <p className="error" data-testid="notification-error">Could not load notifications: {error}</p>}
+      {error && <p className="error" role="alert" data-testid="notification-error">Could not load notifications. {error}</p>}
       <ul className="notification-list" data-testid="notification-list">
         {notifications.map((n) => (
           <li key={n.eventId} className="notification" data-testid="notification-item" data-task-id={n.taskId}>
