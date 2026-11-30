@@ -75,9 +75,65 @@ public class TasksApiTests
   }
 
   [Test]
+  public async Task GetAll_Returns200_WithTheTasks()
+  {
+    await _client.PostAsJsonAsync("/api/tasks", new CreateTaskRequest("List me", null));
+
+    var response = await _client.GetAsync("/api/tasks");
+
+    Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+    var tasks = await response.Content.ReadFromJsonAsync<List<TaskItem>>();
+
+    Assert.That(tasks!.Select(t => t.Title), Is.EqualTo(new[] { "List me" }));
+  }
+
+  [Test]
   public async Task GetById_Returns404_WhenTaskDoesNotExist()
   {
     var response = await _client.GetAsync("/api/tasks/999");
+
+    Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+  }
+
+  [Test]
+  public async Task Update_Returns200_AndTheChangesCanBeFetched()
+  {
+    var created = await _client.PostAsJsonAsync("/api/tasks", new CreateTaskRequest("Old title", null));
+
+    var response = await _client.PutAsJsonAsync(
+        created.Headers.Location, new UpdateTaskRequest("New title", "New description", true));
+
+    Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+    var fetched = await _client.GetFromJsonAsync<TaskItem>(created.Headers.Location);
+
+    using (Assert.EnterMultipleScope())
+    {
+      Assert.That(fetched!.Title, Is.EqualTo("New title"));
+      Assert.That(fetched.Description, Is.EqualTo("New description"));
+      Assert.That(fetched.IsComplete, Is.True);
+    }
+  }
+
+  [Test]
+  public async Task Update_Returns400_WhenTitleIsEmpty()
+  {
+    var created = await _client.PostAsJsonAsync("/api/tasks", new CreateTaskRequest("Valid", null));
+
+    var response = await _client.PutAsJsonAsync(created.Headers.Location, new UpdateTaskRequest("", null, false));
+
+    Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+    var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+
+    Assert.That(problem!.Errors.Keys, Does.Contain("Title"));
+  }
+
+  [Test]
+  public async Task Update_Returns404_WhenTaskDoesNotExist()
+  {
+    var response = await _client.PutAsJsonAsync("/api/tasks/999", new UpdateTaskRequest("Title", null, false));
 
     Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
   }
@@ -95,6 +151,14 @@ public class TasksApiTests
       Assert.That(deleteResponse.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
       Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
+  }
+
+  [Test]
+  public async Task Delete_Returns404_WhenTaskDoesNotExist()
+  {
+    var response = await _client.DeleteAsync("/api/tasks/999");
+
+    Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
   }
 
   [Test]
