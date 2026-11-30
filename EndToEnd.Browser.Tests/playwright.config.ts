@@ -2,8 +2,8 @@ import { defineConfig, devices } from '@playwright/test'
 import { defineBddConfig } from 'playwright-bdd'
 
 const testDir = defineBddConfig({
-  features: 'e2e/features/*.feature',
-  steps: ['e2e/fixtures.ts', 'e2e/steps/*.ts'],
+  features: 'features/*.feature',
+  steps: ['fixtures.ts', 'steps/*.ts'],
 })
 
 export default defineConfig({
@@ -15,6 +15,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: 'npm run dev -- --port 5173 --strictPort',
+    cwd: '../ui',
     url: 'http://localhost:5173',
     reuseExistingServer: true,
   },
