@@ -23,8 +23,27 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet restore
       - run: dotnet build --no-restore
-      - run: >
-          dotnet test --no-build --filter "TestCategory!=EndToEnd"
+      - name: Unit and API tests
+        run: >
+          dotnet test --no-build
+          --filter "TestCategory!=EndToEnd&TestCategory!=Integration&FullyQualifiedName!~ContractTests"
+          --logger trx --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+      - name: Contract tests (consumer)
+        run: >
+          dotnet test services/notifications/Notifications.Tests --no-build
+          --filter "FullyQualifiedName~ContractTests"
+          --logger trx --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+      - name: Contract tests (provider)
+        run: >
+          dotnet test services/tasks/Tasks.Tests --no-build
+          --filter "FullyQualifiedName~ContractTests"
+          --logger trx --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+      - name: Integration tests
+        run: >
+          dotnet test --no-build --filter "TestCategory=Integration"
           --logger trx --collect:"XPlat Code Coverage"
           --results-directory TestResults
       - if: "!cancelled()"
@@ -46,7 +65,7 @@ jobs:
             TestResults
             coverage-report
 
-  ui:
+  ui-build:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -63,7 +82,7 @@ jobs:
       - run: npm run build
 
   end-to-end:
-    needs: [build-and-test, ui]
+    needs: [build-and-test, ui-build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
