@@ -54,7 +54,7 @@ services:
       context: .
       dockerfile: ui/Dockerfile
     ports:
-      - "5100:80"
+      - "5100:8080"
     depends_on:
       - tasks-api
       - notifications-api
