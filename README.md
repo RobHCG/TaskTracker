@@ -1,11 +1,12 @@
 # TaskTracker
 
-Two small services, built with ASP.NET Core 10, EF Core and RabbitMQ:
+Two small services, built with ASP.NET Core 10, EF Core and RabbitMQ, and a React and TypeScript UI:
 
 - **Tasks**: a REST API for managing tasks. When a task is completed, it records a `TaskCompleted` event in an outbox, and a background worker publishes it.
 - **Notifications**: consumes `TaskCompleted` and records one notification per completion, ignoring duplicate deliveries.
+- **UI**: lists, adds, completes and deletes tasks, and shows notifications as they arrive.
 
-The services never call each other. They only meet through RabbitMQ.
+The services never call each other. They only meet through RabbitMQ. The UI calls both.
 
 ## Tasks endpoints
 
@@ -29,10 +30,11 @@ Errors are returned as [ProblemDetails](https://www.rfc-editor.org/rfc/rfc9457) 
 docker compose up --build
 ```
 
-This starts three containers:
+This starts four containers:
 
 | Service | Address | Notes |
 |---|---|---|
+| UI | `http://localhost:5100` | The built app, served by nginx, which also passes API calls to the two services. |
 | Tasks | `http://localhost:5080` | Applies database migrations on startup. Data is kept in the `tasks-data` volume. |
 | Notifications | `http://localhost:5090` | Applies database migrations on startup, and waits for RabbitMQ to pass its healthcheck before starting. Data is kept in the `notifications-data` volume. |
 | RabbitMQ | dashboard at `http://localhost:15672` | Log in as `tasks` / `tasks` (local development only). Messages are kept in the `rabbitmq-data` volume. |
@@ -85,6 +87,23 @@ dotnet run --project services/notifications/Notifications.Api --launch-profile h
 
 Unlike Tasks, Notifications connects to RabbitMQ as soon as it starts, so the broker must already be running. If it can't connect, the app stops.
 
+### Working on the UI
+
+**Prerequisite:** [Node.js](https://nodejs.org/) (CI uses version 26).
+
+Start the services, then the Vite development server, which reloads as you save:
+
+```bash
+docker compose up --build -d tasks-api notifications-api
+cd ui
+npm ci
+npm run dev
+```
+
+It listens on `http://localhost:5173` and passes API calls to the Compose ports (5080 and 5090). The container on port 5100 keeps the old version until you rebuild it with `docker compose up --build -d`.
+
+`npm run lint` checks the code, and `npm run build` type-checks it. The development server doesn't type-check.
+
 ### Configuration
 
 | Setting | Default | Purpose |
@@ -97,6 +116,14 @@ Unlike Tasks, Notifications connects to RabbitMQ as soon as it starts, so the br
 | `RabbitMq:UserName` / `RabbitMq:Password` | `tasks` / `tasks` | Local development only. |
 
 As environment variables, replace `:` with `__`, for example `Database__MigrateOnStartup=true`.
+
+## Using the app
+
+With Compose running, open `http://localhost:5100`.
+
+- Type a task and press **Add**. The UI only sets the title; use the API to set a description.
+- Tick a task to complete it, and untick it to reopen it.
+- Its notification appears within a few seconds: the panel checks for new ones every three seconds.
 
 ## Using the API
 
@@ -312,12 +339,12 @@ How each message is handled:
 dotnet test
 ```
 
-No database, broker or running API is needed for most tests (29 of 34): they create their own in-memory databases and use a fake event publisher, or leave the consumer out. Two categories need more:
+No database, broker or running API is needed for most tests (29 of 35): they create their own in-memory databases and use a fake event publisher, or leave the consumer out. Two categories need more:
 
 | Category | Tests | Needs |
 |---|---|---|
 | `Integration` | 4 | Docker running. They start their own throwaway RabbitMQ container. |
-| `EndToEnd` | 1 | The whole system running with `docker compose up`. |
+| `EndToEnd` | 2 | The whole system running with `docker compose up`. |
 
 To run only the tests that need nothing:
 
@@ -336,9 +363,9 @@ The contract only lists what Notifications uses, so the Tasks service can add fi
 
 The contract file is kept in the repo. If Notifications' expectations change, run its tests first so the file is regenerated, then the Tasks service's.
 
-### The end-to-end test
+### The API end-to-end tests
 
-`EndToEnd.Tests` checks the whole flow through the running containers. It creates a task in the Tasks service, completes it, then polls `GET /api/notifications` until the matching notification appears. It only talks HTTP and references neither service's code, like any other client.
+`EndToEnd.Tests` checks the whole flow through the running containers, as two [Reqnroll](https://reqnroll.net/) scenarios: completing a task creates a notification, and completing a reopened task creates another. It only talks HTTP and references neither service's code, like any other client.
 
 With the containers running (see [With Docker Compose](#with-docker-compose-recommended)):
 
@@ -346,16 +373,52 @@ With the containers running (see [With Docker Compose](#with-docker-compose-reco
 dotnet test EndToEnd.Tests
 ```
 
-- **It polls instead of sleeping.** The notification arrives within about a second of the task being completed, so the test checks every 250 ms and stops as soon as it's there, giving up after 10 seconds. A fixed sleep would be slower when things are fast and flaky when they're slow.
-- **Each run uses a unique title** (containing a GUID), because the Compose volumes keep data from earlier runs.
+- **They poll instead of sleeping.** The notification arrives within about a second of the task being completed, so the tests check every 250 ms and stop as soon as it's there, giving up after 10 seconds. A fixed sleep would be slower when things are fast and flaky when they're slow.
+- **Each scenario uses a unique title** (containing a GUID), because the Compose volumes keep data from earlier runs.
 - **The addresses are configurable.** `TASKS_API_URL` and `NOTIFICATIONS_API_URL` default to `http://localhost:5080` and `http://localhost:5090`.
 
-How it fails, checked by breaking the system on purpose:
+### The browser end-to-end tests
 
-| What's wrong | Result |
-|---|---|
-| Notifications is stopped | Fails at once: the connection to port 5090 is refused. The event waits in the queue and is recorded when Notifications starts again. |
-| Notifications is running, but its queue isn't bound to the exchange | Fails after 10 seconds with `No notification for 'End-to-end …' within 10s`. This event is never recorded, even after the binding is restored, because nothing was there to hold it. |
+`EndToEnd.Browser.Tests` drives the UI in Chromium with [Playwright](https://playwright.dev/), as two scenarios: completing a task creates a notification, and each checkbox is named after its task. The scenarios are written in Gherkin and run by [playwright-bdd](https://github.com/vitalets/playwright-bdd).
+
+The first time, install the packages and the browser:
+
+```bash
+cd EndToEnd.Browser.Tests
+npm ci
+npx playwright install chromium
+```
+
+Then, with the containers running:
+
+```bash
+npm test
+```
+
+- **They test the built UI**, so rebuild with `docker compose up --build -d` after changing it.
+- **The address is configurable.** `UI_URL` defaults to `http://localhost:5100`. Set it to `http://localhost:5173` to test the development server.
+- **To watch them run,** use `npx bddgen` and then `npx playwright test --ui`.
+
+### How they fail
+
+Checked by breaking the system on purpose:
+
+| What's wrong | API tests | Browser tests |
+|---|---|---|
+| Notifications is stopped | The connection to port 5090 is refused. The event waits in the queue and is recorded when Notifications starts again. | The notification scenario fails after 10 seconds: expected 1, received 0. |
+| Notifications is running, but its queue isn't bound to the exchange | Fail after 10 seconds with `Expected 1 notification(s) for 'End-to-end …' within 10s` (2 in the reopened scenario). This event is never recorded, even after the binding is restored, because nothing was there to hold it. | The notification scenario fails after 10 seconds: expected 1, received 0. |
+| The UI is stopped | Not affected. | The connection to port 5100 is refused. |
+
+## Continuous integration
+
+GitHub Actions runs four jobs on every pull request and every push to `main`:
+
+| Job | What it does | Waits for |
+|---|---|---|
+| `build-and-test` | Builds the solution, then runs the unit and API tests, the contract tests (consumer first) and the integration tests | |
+| `ui-build` | Lints, type-checks and builds the UI | |
+| `end-to-end-api` | Runs the API end-to-end tests against the two services and RabbitMQ | `build-and-test` |
+| `end-to-end-browser` | Lints and type-checks the browser tests, then runs them against the whole Compose stack | `build-and-test`, `ui-build` |
 
 ## Project structure
 
@@ -394,10 +457,30 @@ services/
       TaskCompletedConsumerTests.cs    The real consumer against a real RabbitMQ (Testcontainers)
       NotificationsApiTests.cs         API integration tests, with the consumer removed
       TaskCompletedContractTests.cs    Consumer side of the contract test; writes the pact file
+ui/
+  src/
+    main.tsx                         Starts React
+    App.tsx                          The page
+    TaskList.tsx                     Lists, adds, completes and deletes tasks
+    NotificationList.tsx             Polls for notifications
+    api.ts                           HTTP calls and readable error messages
+    types.ts                         The shapes of the APIs' JSON
+  vite.config.ts                     Development server and its API proxy
+  nginx.conf                         Serves the built app and proxies the APIs
+  Dockerfile
 EndToEnd.Tests/
-  TaskCompletionFlowTests.cs       The whole flow through the running containers, over HTTP
+  Features/                          Gherkin scenarios, run through the APIs
+  TaskCompletionSteps.cs             Step definitions
+  TasksApi.cs, NotificationsApi.cs   Refit API clients
+  TestDependencies.cs                Dependency injection
+EndToEnd.Browser.Tests/
+  features/                          Gherkin scenarios, run through the browser
+  steps/                             Step definitions
+  pages/                             Page objects
+  fixtures.ts                        Dependency injection, through Playwright fixtures
 pacts/
   Notifications-Tasks.json         The contract between the two services
+.github/workflows/ci.yml
 docker-compose.yml
 TaskTracker.slnx
 ```
@@ -414,7 +497,10 @@ TaskTracker.slnx
 - **Events go through an interface.** `TaskService` depends on `IEventPublisher`, not on RabbitMQ, so tests use a fake and the broker could be swapped by changing one class.
 - **A transactional outbox.** The event is saved in the same transaction as the task and published later by a background worker, so a completed task's event can't be lost if RabbitMQ is down, and the API never announces a change that didn't save.
 - **Producers own exchanges, consumers own queues.** The Tasks service doesn't know who is listening, so adding a consumer needs no change here.
-- **A least-privilege container.** The app runs as a non-root user and can only write to its data folder, not to its own code.
+- **Least-privilege containers.** The services run as a non-root user and can only write to their data folders, not to their own code. The UI's nginx also runs as a non-root user, and can't write to the app or its own configuration.
+- **A proxy instead of CORS.** The browser only talks to the UI's own address, and nginx (or Vite in development) passes API calls on, so the services need no CORS settings. The cost is that the routes are listed in both `nginx.conf` and `vite.config.ts`.
+- **Validation in the UI is for convenience.** It catches a blank title early and words it for users, but the API still checks every request. The 200-character limit is repeated in the UI.
+- **No contract test between the UI and the services.** They live in one repo and are released together, so the browser tests are the safety net. Pact earns its keep between the services, which can change independently.
 - **An idempotent consumer, in two layers.** Notifications first checks whether the `eventId` is already recorded. A unique index on `EventId` is the real guarantee: if two copies of a message arrive at the same moment, the second insert fails, and the consumer treats that specific failure as "already handled".
 - **Acknowledge only after saving.** A crash between the two means RabbitMQ redelivers the message, which is exactly why duplicates must be handled.
 - **A dead-letter queue instead of endless retries.** A message that can't be processed would otherwise loop forever.
@@ -440,7 +526,10 @@ Notifications follows the same pattern:
 
 Between the two services, a **contract test** checks the one thing neither service's own tests can see: that the message the Tasks service sends is the message Notifications needs. Its other tests stay green if it renames a field, because it's still consistent with itself; only the contract test notices.
 
-Over the whole system, a single **end-to-end test** runs the real flow through the containers. It's deliberately just one test: the levels below already cover the details, so this one only proves the pieces are wired together (the Compose file, ports, the exchange and the queue binding), which no other test can.
+Over the whole system, a few **end-to-end tests** run the real flow through the containers. There are deliberately few: the levels below already cover the details, so these prove the pieces are wired together (the Compose file, ports, the exchange and the queue binding), which no other test can.
+
+- **Through the APIs**, they cover the flow between the services, including completing a reopened task.
+- **Through the browser**, they cover what only the UI can show: that the page, the proxy and the polling work together, and that each checkbox has an accessible name.
 
 ## What I'd do next
 
@@ -453,4 +542,6 @@ Over the whole system, a single **end-to-end test** runs the real flow through t
 - Retries with back-off for temporary failures, before a message is dead-lettered
 - A separate RabbitMQ user per service, and named connections so the dashboard shows which service is which
 - A Pact Broker, if the services move to separate repos or teams
-- A GitHub Actions pipeline to build and test on every push, starting the containers before the end-to-end test
+- Refresh the UI's task list when you return to the tab, so it can't go stale
+- A browser test for overlapping actions, with slow API responses
+- Generate the UI's types from the services' OpenAPI descriptions, so they can't drift
