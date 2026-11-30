@@ -46,8 +46,24 @@ jobs:
             TestResults
             coverage-report
 
+  ui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
   end-to-end:
-    needs: build-and-test
+    needs: [build-and-test, ui]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,6 +74,17 @@ jobs:
       - run: dotnet test EndToEnd.Tests --logger trx --results-directory TestResults
         env:
           REQNROLL_FORMATTERS_HTML: outputFilePath=${{ github.workspace }}/e2e-report/report.html
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci
+        working-directory: ui
+      - run: npx playwright install --with-deps chromium
+        working-directory: ui
+      - run: npm run test:e2e
+        working-directory: ui
       - if: "!cancelled()"
         uses: dorny/test-reporter@v1
         with:
@@ -69,6 +96,12 @@ jobs:
         with:
           name: e2e-report
           path: e2e-report
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: ui/test-results
+          if-no-files-found: ignore
       - if: failure()
         run: docker compose logs
       - if: always()
