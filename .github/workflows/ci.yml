@@ -17,8 +17,8 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - run: dotnet restore
@@ -47,7 +47,7 @@ jobs:
           --logger trx --collect:"XPlat Code Coverage"
           --results-directory TestResults
       - if: "!cancelled()"
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@v3
         with:
           name: Test results
           path: TestResults/*.trx
@@ -58,7 +58,7 @@ jobs:
           reportgenerator -reports:"TestResults/**/coverage.cobertura.xml" -targetdir:coverage-report -reporttypes:"MarkdownSummaryGithub;Html"
           cat coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
       - if: "!cancelled()"
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-and-coverage-reports
           path: |
@@ -71,8 +71,8 @@ jobs:
       run:
         working-directory: ui
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
@@ -85,8 +85,8 @@ jobs:
     needs: build-and-test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - run: docker compose up --build -d --wait tasks-api notifications-api
@@ -94,13 +94,13 @@ jobs:
         env:
           REQNROLL_FORMATTERS_HTML: outputFilePath=${{ github.workspace }}/e2e-report/report.html
       - if: "!cancelled()"
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@v3
         with:
           name: End-to-end results
           path: TestResults/*.trx
           reporter: dotnet-trx
       - if: "!cancelled()"
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-report
           path: e2e-report
@@ -113,8 +113,8 @@ jobs:
     needs: [build-and-test, ui-build]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
@@ -131,7 +131,7 @@ jobs:
       - run: npm test
         working-directory: EndToEnd.Browser.Tests
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-traces
           path: EndToEnd.Browser.Tests/test-results
