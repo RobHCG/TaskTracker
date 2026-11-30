@@ -49,6 +49,16 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  ui:
+    build:
+      context: .
+      dockerfile: ui/Dockerfile
+    ports:
+      - "5100:80"
+    depends_on:
+      - tasks-api
+      - notifications-api
+
 volumes:
   tasks-data:
   rabbitmq-data:
