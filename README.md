@@ -339,7 +339,7 @@ How each message is handled:
 dotnet test
 ```
 
-No database, broker or running API is needed for most tests (29 of 35): they create their own in-memory databases and use a fake event publisher, or leave the consumer out. Two categories need more:
+No database, broker or running API is needed for most tests (34 of 40): they create their own in-memory databases and use a fake event publisher, or leave the consumer out. Two categories need more:
 
 | Category | Tests | Needs |
 |---|---|---|
