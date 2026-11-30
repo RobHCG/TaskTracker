@@ -1,6 +1,6 @@
 @EndToEnd
 Feature: Task completion notifications
-  As a team member
+  As a user
   I want to be notified when a task is completed
   So that I know the work is done
 
