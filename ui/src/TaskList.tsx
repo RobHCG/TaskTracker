@@ -22,7 +22,7 @@ function TaskList() {
     }
     try {
       const created = await createTask({ title: newTitle, description: null })
-      setTasks([...tasks, created])
+      setTasks((current) => [...current, created])
       setNewTitle('')
       setActionError(null)
     } catch (err) {
@@ -38,11 +38,11 @@ function TaskList() {
         isComplete: !task.isComplete,
       })
       if (updated === null) {
-        setTasks(tasks.filter((t) => t.id !== task.id))
+        setTasks((current) => current.filter((t) => t.id !== task.id))
         setActionError("That task had already been deleted, so it's been removed from your list.")
         return
       }
-      setTasks(tasks.map((t) => (t.id === updated.id ? updated : t)))
+      setTasks((current) => current.map((t) => (t.id === updated.id ? updated : t)))
       setActionError(null)
     } catch (err) {
       setActionError((err as Error).message)
@@ -52,7 +52,7 @@ function TaskList() {
   async function handleDelete(id: number) {
     try {
       await deleteTask(id)
-      setTasks(tasks.filter((t) => t.id !== id))
+      setTasks((current) => current.filter((t) => t.id !== id))
       setActionError(null)
     } catch (err) {
       setActionError((err as Error).message)
