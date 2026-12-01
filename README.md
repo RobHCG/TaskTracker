@@ -4,7 +4,7 @@ Two small services, built with ASP.NET Core 10, EF Core and RabbitMQ, an AI assi
 
 - **Tasks**: a REST API for managing tasks. When a task is completed, it records a `TaskCompleted` event in an outbox, and a background worker publishes it.
 - **Notifications**: consumes `TaskCompleted` and records one notification per completion, ignoring duplicate deliveries.
-- **Assistant**: a chat API that manages tasks and reads notifications for you. It uses a fake model for now.
+- **Assistant**: a chat API that manages tasks and reads notifications for you. It uses a fake model unless you configure Claude.
 - **UI**: lists, adds, completes and deletes tasks, shows notifications as they arrive, and has a chat panel for the assistant.
 
 Tasks and Notifications never call each other. They only meet through RabbitMQ. The assistant calls their APIs as a client, like the UI, and neither of them knows it exists. The UI calls all three.
@@ -52,6 +52,12 @@ docker compose -f docker-compose.evals.yml up -d --wait --force-recreate
 ```
 
 The same command resets it: new containers start with no tasks, notifications or messages. The UI is on port 6100, Tasks on 6080, Notifications on 6090 and the assistant on 6110. RabbitMQ isn't exposed.
+
+To use Claude Haiku 5.5 instead of the fake model, put `ANTHROPIC_API_KEY=<your key>` in a file **outside this repository** and set `ANTHROPIC_ENV_FILE` to its path. Then run the same command with `-f docker-compose.real-model.yml` as well, which tells the assistant to use Claude. Each message is paid for and sent to Anthropic.
+
+```bash
+docker compose -f docker-compose.evals.yml -f docker-compose.real-model.yml up -d --wait --force-recreate
+```
 
 ### Locally with the .NET SDK
 
@@ -128,6 +134,7 @@ It listens on `http://localhost:5173` and passes API calls to the Compose ports 
 | `RabbitMq:UserName` / `RabbitMq:Password` | `tasks` / `tasks` | Local development only. |
 | `Services:Tasks` | `http://localhost:5080` | The assistant: where the Tasks API is. Compose sets `http://tasks-api:8080`. |
 | `Services:Notifications` | `http://localhost:5090` | The assistant: where the Notifications API is. Compose sets `http://notifications-api:8080`. |
+| `Model` | `fake` | The assistant: `fake`, or a Claude model name. Claude also needs `ANTHROPIC_API_KEY`. |
 
 As environment variables, replace `:` with `__`, for example `Database__MigrateOnStartup=true`.
 
@@ -509,6 +516,7 @@ pacts/
 .github/workflows/ci.yml
 docker-compose.yml
 docker-compose.evals.yml
+docker-compose.real-model.yml
 TaskTracker.slnx
 ```
 
