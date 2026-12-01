@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { createTask, deleteTask, getTasks, updateTask } from './api'
 import type { Task } from './types'
 
-function TaskList() {
+function TaskList({ version }: { version: number }) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [error, setError] = useState<string | null>(null)
   const [newTitle, setNewTitle] = useState('')
@@ -10,9 +10,12 @@ function TaskList() {
 
   useEffect(() => {
     getTasks()
-      .then((loaded) => setTasks(loaded))
+      .then((loaded) => {
+        setTasks(loaded)
+        setError(null)
+      })
       .catch((err: Error) => setError(err.message))
-  }, [])
+  }, [version])
 
   async function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
