@@ -1,0 +1,34 @@
+name: tasktracker-evals
+
+services:
+  tasks-api:
+    extends:
+      file: docker-compose.yml
+      service: tasks-api
+    ports: !override
+      - "6080:8080"
+    volumes: !reset []
+
+  rabbitmq:
+    extends:
+      file: docker-compose.yml
+      service: rabbitmq
+    ports: !reset []
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/rabbitmq
+
+  notifications-api:
+    extends:
+      file: docker-compose.yml
+      service: notifications-api
+    ports: !override
+      - "6090:8080"
+    volumes: !reset []
+
+  ui:
+    extends:
+      file: docker-compose.yml
+      service: ui
+    ports: !override
+      - "6100:8080"
