@@ -24,3 +24,8 @@ export type TaskNotification = {
   completedAt: string
   notifiedAt: string
 }
+
+export type ChatReply = {
+  conversationId: string
+  reply: string
+}

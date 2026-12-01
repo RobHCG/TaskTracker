@@ -1,4 +1,4 @@
-import type { CreateTaskRequest, Task, TaskNotification, UpdateTaskRequest } from './types'
+import type { ChatReply, CreateTaskRequest, Task, TaskNotification, UpdateTaskRequest } from './types'
 
 const SERVER_UNREACHABLE = "Couldn't reach the server. Check it's running and try again."
 
@@ -69,6 +69,21 @@ export async function deleteTask(id: number): Promise<void> {
 
 export async function getNotifications(): Promise<TaskNotification[]> {
   const response = await send('/api/notifications')
+  if (!response.ok) {
+    throw await failure(response)
+  }
+  return response.json()
+}
+
+export async function sendChatMessage(message: string, conversationId: string | null): Promise<ChatReply | null> {
+  const response = await send('/api/assistant/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, conversationId }),
+  })
+  if (response.status === 404) {
+    return null
+  }
   if (!response.ok) {
     throw await failure(response)
   }

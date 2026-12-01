@@ -56,13 +56,18 @@ button {
   margin-bottom: 1.5rem;
 }
 
-.add-form {
+.add-form,
+.chat-form {
   display: flex;
   gap: 0.5rem;
+}
+
+.add-form {
   margin-bottom: 1rem;
 }
 
-.add-form input {
+.add-form input,
+.chat-form input {
   flex: 1;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--border);
@@ -126,6 +131,21 @@ button {
 .notification-list {
   max-height: 16rem;
   overflow-y: auto;
+}
+
+.chat-messages {
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.chat-message {
+  margin-bottom: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-message.user {
+  color: var(--muted);
 }
 
 .error {

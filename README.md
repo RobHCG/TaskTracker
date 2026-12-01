@@ -1,14 +1,13 @@
 # TaskTracker
 
-Two small services, built with ASP.NET Core 10, EF Core and RabbitMQ, and a React and TypeScript UI:
+Two small services, built with ASP.NET Core 10, EF Core and RabbitMQ, an AI assistant, and a React and TypeScript UI:
 
 - **Tasks**: a REST API for managing tasks. When a task is completed, it records a `TaskCompleted` event in an outbox, and a background worker publishes it.
 - **Notifications**: consumes `TaskCompleted` and records one notification per completion, ignoring duplicate deliveries.
-- **UI**: lists, adds, completes and deletes tasks, and shows notifications as they arrive.
+- **Assistant**: a chat API that manages tasks and reads notifications for you. It uses a fake model for now.
+- **UI**: lists, adds, completes and deletes tasks, shows notifications as they arrive, and has a chat panel for the assistant.
 
-The services never call each other. They only meet through RabbitMQ. The UI calls both.
-
-An AI assistant is being added as a third service. It calls the Tasks and Notifications APIs as a client, like the UI, and neither of them knows it exists. It isn't in the Compose stack or the UI yet, and uses a fake model.
+Tasks and Notifications never call each other. They only meet through RabbitMQ. The assistant calls their APIs as a client, like the UI, and neither of them knows it exists. The UI calls all three.
 
 ## Tasks endpoints
 
@@ -32,13 +31,14 @@ Errors are returned as [ProblemDetails](https://www.rfc-editor.org/rfc/rfc9457) 
 docker compose up --build
 ```
 
-This starts four containers:
+This starts five containers:
 
 | Service | Address | Notes |
 |---|---|---|
-| UI | `http://localhost:5100` | The built app, served by nginx, which also passes API calls to the two services. |
+| UI | `http://localhost:5100` | The built app, served by nginx, which also passes API calls to the services. |
 | Tasks | `http://localhost:5080` | Applies database migrations on startup. Data is kept in the `tasks-data` volume. |
 | Notifications | `http://localhost:5090` | Applies database migrations on startup, and waits for RabbitMQ to pass its healthcheck before starting. Data is kept in the `notifications-data` volume. |
+| Assistant | `http://localhost:5110` | Keeps conversations in memory, so restarting it loses them. |
 | RabbitMQ | dashboard at `http://localhost:15672` | Log in as `tasks` / `tasks` (local development only). Messages are kept in the `rabbitmq-data` volume. |
 
 `docker compose down` stops and removes the containers. The volumes, and your data, are kept.
@@ -51,7 +51,7 @@ AI evals can delete or change any task, so they get their own copy of the system
 docker compose -f docker-compose.evals.yml up -d --wait --force-recreate
 ```
 
-The same command resets it: new containers start with no tasks, notifications or messages. The UI is on port 6100, Tasks on 6080 and Notifications on 6090. RabbitMQ isn't exposed.
+The same command resets it: new containers start with no tasks, notifications or messages. The UI is on port 6100, Tasks on 6080, Notifications on 6090 and the assistant on 6110. RabbitMQ isn't exposed.
 
 ### Locally with the .NET SDK
 
@@ -103,16 +103,16 @@ Unlike Tasks, Notifications connects to RabbitMQ as soon as it starts, so the br
 
 **Prerequisite:** [Node.js](https://nodejs.org/) (CI uses version 26).
 
-Start the services, then the Vite development server, which reloads as you save:
+Start the services (the assistant brings the other two with it), then the Vite development server, which reloads as you save:
 
 ```bash
-docker compose up --build -d tasks-api notifications-api
+docker compose up --build -d assistant-api
 cd ui
 npm ci
 npm run dev
 ```
 
-It listens on `http://localhost:5173` and passes API calls to the Compose ports (5080 and 5090). The container on port 5100 keeps the old version until you rebuild it with `docker compose up --build -d`.
+It listens on `http://localhost:5173` and passes API calls to the Compose ports (5080, 5090 and 5110). The container on port 5100 keeps the old version until you rebuild it with `docker compose up --build -d`.
 
 `npm run lint` checks the code, and `npm run build` type-checks it. The development server doesn't type-check.
 
@@ -126,6 +126,8 @@ It listens on `http://localhost:5173` and passes API calls to the Compose ports 
 | `RabbitMq:HostName` | `localhost` | Both services. Compose sets `rabbitmq`, the broker's service name. |
 | `RabbitMq:Port` | `5672` | |
 | `RabbitMq:UserName` / `RabbitMq:Password` | `tasks` / `tasks` | Local development only. |
+| `Services:Tasks` | `http://localhost:5080` | The assistant: where the Tasks API is. Compose sets `http://tasks-api:8080`. |
+| `Services:Notifications` | `http://localhost:5090` | The assistant: where the Notifications API is. Compose sets `http://notifications-api:8080`. |
 
 As environment variables, replace `:` with `__`, for example `Database__MigrateOnStartup=true`.
 
@@ -136,6 +138,7 @@ With Compose running, open `http://localhost:5100`.
 - Type a task and press **Add**. The UI only sets the title; use the API to set a description.
 - Tick a task to complete it, and untick it to reopen it.
 - Its notification appears within a few seconds: the panel checks for new ones every three seconds.
+- Ask the assistant to do it for you. The fake model only understands `list`, `add <title>`, `complete <id>`, `delete <id>` and `notifications`.
 
 ## Using the API
 
@@ -391,7 +394,7 @@ dotnet test EndToEnd.Tests
 
 ### The browser end-to-end tests
 
-`EndToEnd.Browser.Tests` drives the UI in Chromium with [Playwright](https://playwright.dev/), as two scenarios: completing a task creates a notification, and each checkbox is named after its task. The scenarios are written in Gherkin and run by [playwright-bdd](https://github.com/vitalets/playwright-bdd).
+`EndToEnd.Browser.Tests` drives the UI in Chromium with [Playwright](https://playwright.dev/), as three scenarios: completing a task creates a notification, each checkbox is named after its task, and asking the assistant to add a task puts it in the list. The scenarios are written in Gherkin and run by [playwright-bdd](https://github.com/vitalets/playwright-bdd).
 
 The first time, install the packages and the browser:
 
@@ -474,6 +477,7 @@ services/
       Chat/          POST /api/assistant/chat, the instructions and the conversations
       Tools/         What the model can do: calls to the Tasks and Notifications APIs
       Models/        FakeModel, which follows fixed rules
+      Dockerfile
     Assistant.Tests/
       TaskTrackerToolsTests.cs         The tools, against a stub of the two APIs
       ChatApiTests.cs                  API integration tests, with the stub and fake models
@@ -484,6 +488,7 @@ ui/
     App.tsx                          The page
     TaskList.tsx                     Lists, adds, completes and deletes tasks
     NotificationList.tsx             Polls for notifications
+    AssistantPanel.tsx               Chats with the assistant
     api.ts                           HTTP calls and readable error messages
     types.ts                         The shapes of the APIs' JSON
   vite.config.ts                     Development server and its API proxy
@@ -551,7 +556,7 @@ Between the two services, a **contract test** checks the one thing neither servi
 Over the whole system, a few **end-to-end tests** run the real flow through the containers. There are deliberately few: the levels below already cover the details, so these prove the pieces are wired together (the Compose file, ports, the exchange and the queue binding), which no other test can.
 
 - **Through the APIs**, they cover the flow between the services, including completing a reopened task.
-- **Through the browser**, they cover what only the UI can show: that the page, the proxy and the polling work together, and that each checkbox has an accessible name.
+- **Through the browser**, they cover what only the UI can show: that the page, the proxy and the polling work together, that each checkbox has an accessible name, and that the assistant's changes reach the task list.
 
 ## What I'd do next
 

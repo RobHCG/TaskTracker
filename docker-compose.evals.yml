@@ -26,6 +26,13 @@ services:
       - "6090:8080"
     volumes: !reset []
 
+  assistant-api:
+    extends:
+      file: docker-compose.yml
+      service: assistant-api
+    ports: !override
+      - "6110:8080"
+
   ui:
     extends:
       file: docker-compose.yml
