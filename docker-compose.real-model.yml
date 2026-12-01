@@ -1,0 +1,5 @@
+services:
+  assistant-api:
+    environment:
+      Model: claude-haiku-5-5
+    env_file: ${ANTHROPIC_ENV_FILE:?Set it to the path of a file, outside this repository, that contains ANTHROPIC_API_KEY}

@@ -44,7 +44,9 @@ public class ChatService
     var response = await _model.GetResponseAsync(messages, _options, cancellationToken);
     _conversations[conversationId] = [.. messages, .. response.Messages];
 
-    return new ChatReply(conversationId, response.Text, ToolCalls(response));
+    var run = new ModelRun(
+        response.ModelId, response.FinishReason?.Value, response.Usage?.InputTokenCount, response.Usage?.OutputTokenCount);
+    return new ChatReply(conversationId, response.Text, ToolCalls(response), run);
   }
 
   private static List<ToolCall> ToolCalls(ChatResponse response)
