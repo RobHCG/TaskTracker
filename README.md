@@ -41,6 +41,16 @@ This starts four containers:
 
 `docker compose down` stops and removes the containers. The volumes, and your data, are kept.
 
+### A separate stack for AI evals
+
+AI evals can delete or change any task, so they get their own copy of the system. It can run alongside the one above, and keeps its data inside its containers instead of in named volumes. Add `--build` after changing the code.
+
+```bash
+docker compose -f docker-compose.evals.yml up -d --wait --force-recreate
+```
+
+The same command resets it: new containers start with no tasks, notifications or messages. The UI is on port 6100, Tasks on 6080 and Notifications on 6090. RabbitMQ isn't exposed.
+
 ### Locally with the .NET SDK
 
 **Prerequisites:** the [.NET 10 SDK](https://dotnet.microsoft.com/download) and the EF Core CLI tool:
@@ -482,6 +492,7 @@ pacts/
   Notifications-Tasks.json         The contract between the two services
 .github/workflows/ci.yml
 docker-compose.yml
+docker-compose.evals.yml
 TaskTracker.slnx
 ```
 
