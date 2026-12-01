@@ -8,6 +8,8 @@ Two small services, built with ASP.NET Core 10, EF Core and RabbitMQ, and a Reac
 
 The services never call each other. They only meet through RabbitMQ. The UI calls both.
 
+An AI assistant is being added as a third service. It calls the Tasks and Notifications APIs as a client, like the UI, and neither of them knows it exists. It isn't in the Compose stack or the UI yet, and uses a fake model.
+
 ## Tasks endpoints
 
 | Method | Route | Success | Errors |
@@ -349,7 +351,7 @@ How each message is handled:
 dotnet test
 ```
 
-No database, broker or running API is needed for most tests (34 of 40): they create their own in-memory databases and use a fake event publisher, or leave the consumer out. Two categories need more:
+No database, broker or running API is needed for most tests (43 of 49): they create their own in-memory databases and use a fake event publisher, or leave the consumer out. The assistant's use a stub in place of the two APIs. Two categories need more:
 
 | Category | Tests | Needs |
 |---|---|---|
@@ -467,6 +469,15 @@ services/
       TaskCompletedConsumerTests.cs    The real consumer against a real RabbitMQ (Testcontainers)
       NotificationsApiTests.cs         API integration tests, with the consumer removed
       TaskCompletedContractTests.cs    Consumer side of the contract test; writes the pact file
+  assistant/
+    Assistant.Api/
+      Chat/          POST /api/assistant/chat, the instructions and the conversations
+      Tools/         What the model can do: calls to the Tasks and Notifications APIs
+      Models/        FakeModel, which follows fixed rules
+    Assistant.Tests/
+      TaskTrackerToolsTests.cs         The tools, against a stub of the two APIs
+      ChatApiTests.cs                  API integration tests, with the stub and fake models
+      StubApi.cs                       Gives set answers and records requests
 ui/
   src/
     main.tsx                         Starts React
